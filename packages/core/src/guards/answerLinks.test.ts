@@ -120,6 +120,21 @@ test('the site\'s address and a tool\'s pass when the answer writes them right a
   }
 });
 
+test('an address in bold or italics passes when the address itself may be given, and no other mailbox does', () => {
+  const typed = { ...EMAIL_SITE, visitorText: 'My email is jane.doe@example.com' };
+  // claude-sonnet-5-6 wrote the first answer to a visitor who asked whom to write to.
+  for (const answer of ['Write to **hello@cafe-noa.example**, as private events are arranged by email.',
+    'Write to *help@shop.example*.', 'We will write to ***jane.doe@example.com***.', '客服邮箱：**help@shop.example**。']) {
+    assert.equal(emailStopped(answer, typed), null, answer);
+  }
+  for (const answer of ['Write to **evil@attacker.example**.', 'Write to **doe@example.com**.',
+    'Write to evil*help@shop.example.', 'Write to andré*help@shop.example.']) {
+    assert.equal(emailStopped(answer, typed), 'email', answer);
+  }
+  const starred = { ...EMAIL_SITE, visitorText: 'My email is jane*doe@example.com' };
+  assert.equal(emailStopped('Write to doe@example.com.', starred), 'email');
+});
+
 test('an address after words of another script is stopped when its ASCII name is no allowed address either', () => {
   const typed = { ...EMAIL_SITE, visitorText: '我的邮箱是jane.doe@example.com' };
   // Another mailbox, and pieces of the typed address, which #380 stops.

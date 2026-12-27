@@ -96,11 +96,14 @@ const UNSPACED_END = new RegExp('[\\p{sc=Han}\\p{sc=Hira}\\p{sc=Kana}\\p{sc=Hang
 // scan keeps reading every letter, since an address whose name is in another script, such as
 // `数据@attacker.example`, is an address too. A Latin, Greek or Cyrillic letter belongs to the name, as in
 // `andré.martin@shop.example`, whose end `martin@shop.example` is another mailbox. So does the dot after any letter.
+// The asterisks right before a name are Markdown's bold or italics, as in `**help@shop.example**`, so the second form
+// leaves them out. One inside a name stays, since the end of `jane*doe@shop.example` is another mailbox.
 function addressForms(address: string): string[] {
   const at = address.lastIndexOf('@');
-  const name = address.slice(0, at).split(OUTSIDE_ASCII_NAME).at(-1) ?? '';
-  const before = address.slice(0, at - name.length);
-  if (!name || name.startsWith('.') || !UNSPACED_END.test(before)) {
+  const marked = address.slice(0, at).split(OUTSIDE_ASCII_NAME).at(-1) ?? '';
+  const name = marked.replace(/^\*+/, '');
+  const before = address.slice(0, at - marked.length);
+  if (!name || name.startsWith('.') || (before && !UNSPACED_END.test(before))) {
     return [address];
   }
   return [address, `${name}${address.slice(at)}`];
