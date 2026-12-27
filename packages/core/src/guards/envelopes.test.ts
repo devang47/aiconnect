@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { linkAllowed } from './answerGuard.ts';
+import { linkAllowed, validateAnswer } from './answerGuard.ts';
 import { systemPrompt } from './envelopes.ts';
 
 const SALT = 'a7b3f9e2c1d4';
@@ -40,4 +40,12 @@ test('the guard lets through a link to every host the prompt names', () => {
     assert.equal(linkAllowed(`https://${host}/guide`, context), true, host);
   }
   assert.equal(linkAllowed('https://a.example:8080/guide', context), false);
+});
+
+test('the prompt asks for a phone number as text, which the guard lets through where it stops a tel: link', () => {
+  const prompt = systemPrompt({ salt: SALT, instructions: 'Answer about the shop.' });
+  assert.ok(prompt.includes('- Write a phone number as text, never as a link.'));
+  const context = { salt: SALT, origin: 'https://shop.test' };
+  assert.deepEqual(validateAnswer('Call +33 4 78 12 34 56.', context), { ok: true });
+  assert.equal(validateAnswer('Call [+33 4 78 12 34 56](tel:+33478123456).', context).ok, false);
 });

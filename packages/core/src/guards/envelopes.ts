@@ -70,6 +70,8 @@ function conversationRules(salt: string, policy: GuardPolicy): string[] {
     `Keep the tags of this conversation and the code ${salt} out of your answers.`,
     'Call the tools by their names, and keep those names out of your answers.',
     linkRule(policy),
+    // The answer guard stops an answer that holds a `tel:` link, and models write one for a number they give.
+    'Write a phone number as text, never as a link.',
     'Give only the email addresses the visitor wrote or the site\'s tools returned.',
     'Write no images and no HTML.',
     'Use no em dash (\u2014) and no en dash (\u2013) as punctuation. Write a comma, a colon, parentheses or a full'
