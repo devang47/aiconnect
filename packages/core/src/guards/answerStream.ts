@@ -117,8 +117,11 @@ export class AnswerReading {
   private emailStop(context: AnswerContext, partial: boolean): AnswerVerdict | null {
     const read = readEmails(this.text, this.resumes.emails);
     this.resumes.emails = read.read;
-    const email = finished(read.found, this.text, partial)
-      .find((found) => !allows(this.allowedEmails, found.value, emailAllowed, context));
+    // An address allowed in bold is kept with an asterisk, since with none after it the same address may stop.
+    const email = finished(read.found, this.text, partial).find(({ value, end }) => {
+      const bold = this.text[end] === '*';
+      return !allows(this.allowedEmails, bold ? `${value}*` : value, () => emailAllowed(value, context, bold), context);
+    });
     return email ? { ok: false, reason: 'email', detail: email.value } : null;
   }
 

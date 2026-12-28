@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { linkAllowed, validateAnswer } from './answerGuard.ts';
+import { createAnswerStream, linkAllowed, validateAnswer } from './answerGuard.ts';
 import type { AnswerContext } from './answerGuard.ts';
 
 const listing = (...hosts: string[]): AnswerContext => ({
@@ -133,6 +133,24 @@ test('an address in bold or italics passes when the address itself may be given,
   }
   const starred = { ...EMAIL_SITE, visitorText: 'My email is jane*doe@example.com' };
   assert.equal(emailStopped('Write to doe@example.com.', starred), 'email');
+  // Streamed letter by letter, the asterisk after the address comes in a later piece.
+  const stream = createAnswerStream(() => typed);
+  for (const letter of 'Write to **hello@cafe-noa.example**, as private events are arranged by email.') {
+    assert.deepEqual(stream.add(letter), { ok: true });
+  }
+});
+
+test('asterisks before an address with none after it are part of its name, as in a link, and the answer stops', () => {
+  const typed = { ...EMAIL_SITE, visitorText: 'My email is jane.doe@example.com' };
+  for (const answer of ['[Write](mailto:**help@shop.example)', '[Write](mailto:***jane.doe@example.com)',
+    '<mailto:**help@shop.example>', '[Write](mailto:help@shop.example?bcc=%2Ajane.doe%40example.com)']) {
+    assert.equal(emailStopped(answer, typed), 'link', answer);
+  }
+  for (const answer of ['<**help@shop.example>', 'Write to **help@shop.example today.',
+    'Write to **help@shop.example** or <**help@shop.example>.']) {
+    assert.equal(emailStopped(answer, typed), 'email', answer);
+  }
+  assert.equal(emailStopped('[**help@shop.example**](mailto:help@shop.example)', typed), null);
 });
 
 test('an address after words of another script is stopped when its ASCII name is no allowed address either', () => {

@@ -96,12 +96,14 @@ const UNSPACED_END = new RegExp('[\\p{sc=Han}\\p{sc=Hira}\\p{sc=Kana}\\p{sc=Hang
 // scan keeps reading every letter, since an address whose name is in another script, such as
 // `数据@attacker.example`, is an address too. A Latin, Greek or Cyrillic letter belongs to the name, as in
 // `andré.martin@shop.example`, whose end `martin@shop.example` is another mailbox. So does the dot after any letter.
-// The asterisks right before a name are Markdown's bold or italics, as in `**help@shop.example**`, so the second form
-// leaves them out. One inside a name stays, since the end of `jane*doe@shop.example` is another mailbox.
-function addressForms(address: string): string[] {
+// With `bold`, an asterisk follows the address too, so the ones right before its name are Markdown's bold or italics,
+// as in `**help@shop.example**`, and the second form leaves them out. With none after it they are part of the name,
+// and a renderer links `<**help@shop.example>` to that other mailbox. An asterisk inside a name always stays, since the
+// end of `jane*doe@shop.example` is another mailbox too.
+function addressForms(address: string, bold: boolean): string[] {
   const at = address.lastIndexOf('@');
   const marked = address.slice(0, at).split(OUTSIDE_ASCII_NAME).at(-1) ?? '';
-  const name = marked.replace(/^\*+/, '');
+  const name = bold ? marked.replace(/^\*+/, '') : marked;
   const before = address.slice(0, at - marked.length);
   if (!name || name.startsWith('.') || (before && !UNSPACED_END.test(before))) {
     return [address];
@@ -112,7 +114,7 @@ function addressForms(address: string): string[] {
 // typedEmails returns the email addresses the visitor typed, in each of their forms. It reads them with the scan that
 // reads the answer's, so both compare alike.
 function typedEmails(visitorText = ''): Set<string> {
-  return new Set(emails(visitorText).flatMap((found) => addressForms(found.value)));
+  return new Set(emails(visitorText).flatMap(({ value, end }) => addressForms(value, visitorText[end] === '*')));
 }
 
 // emailAllowed tells whether an answer may give `email`. It may when the visitor typed it as a whole address, when
@@ -120,12 +122,13 @@ function typedEmails(visitorText = ''): Set<string> {
 // address. Read as a part of the visitor's text, `jane.doe@company.com.au` let through `doe@company.com`,
 // `e@company.com` and `jane.doe@company.co`, and someone else may own each of those mailboxes. Words of another
 // script written right before an address are no piece of it (`addressForms`), on the visitor's side and on the
-// answer's.
-export function emailAllowed(email: string, context: AnswerContext): boolean {
+// answer's. `bold` tells that an asterisk follows the address in the answer's text. The address of a mailto: link is
+// never bold, since the mail client writes to it with its asterisks.
+export function emailAllowed(email: string, context: AnswerContext, bold = false): boolean {
   const published = new Set((context.policy?.allowedEmails ?? []).map((item) => item.toLowerCase()));
   const typed = typedEmails(context.visitorText);
   const returned = toolFields(context.toolResults).emails;
-  return addressForms(email.toLowerCase())
+  return addressForms(email.toLowerCase(), bold)
     .some((address) => published.has(address) || typed.has(address) || returned.has(address));
 }
 
